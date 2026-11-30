@@ -1,0 +1,27 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app were you writing in?
+      placeholder: Slack, Chrome, Mail…
+  - type: textarea
+    id: status
+    attributes:
+      label: Provider status
+      description: Paste the output of `/Applications/Plume.app/Contents/MacOS/Plume --status` (it shows which CLIs Plume found; no personal data).
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Plume and macOS version
+      placeholder: Plume 1.0.0, macOS 15.2

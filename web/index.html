@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plume: rewrite any text on your Mac with the AI you already have</title>
+  <meta name="description" content="A free, open-source Mac menu bar app. Select text in any app, press ⌥⌘R, and Plume rewrites it with Claude Code, Codex CLI, a local model or Apple Intelligence.">
+  <meta property="og:title" content="Plume for Mac">
+  <meta property="og:description" content="Select. Press ⌥⌘R. Send something better. Rewrite text in any app with the AI you already have.">
+  <meta property="og:image" content="https://rupinder-developer.github.io/plume/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/png" href="assets/icon-64.png">
+  <link rel="apple-touch-icon" href="assets/icon-256.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="17" y1="17" x2="83" y2="83"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9ca3af"/></linearGradient>
+      <symbol id="plume" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="33" fill="none" stroke="url(#ink)" stroke-width="6"/>
+        <path d="M64 31C47 33 37 47 36 67c10-4 18-11 23-21-4 1-7 1-10 1 6-3 11-8 15-16z" fill="url(#ink)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="signature" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="Plume home">
+        <span class="brand-mark"><svg><use href="#plume"/></svg></span>
+        <span>Plume</span>
+      </a>
+      <nav aria-label="Main">
+        <a class="hide-sm" href="#how">How it works</a>
+        <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#providers">Providers</a>
+        <a class="hide-sm" href="#faq">FAQ</a>
+        <a class="gh" href="https://github.com/rupinder-developer/plume" aria-label="GitHub"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.190 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.280-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a>
+        <a class="btn btn-sm primary" href="https://github.com/rupinder-developer/plume/releases/latest/download/Plume.dmg">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: the header sits on top of it until you scroll -->
+    <section class="hero">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="wrap">
+        <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="ring" cx="50" cy="50" r="33" fill="none" stroke="url(#ink)" stroke-width="6" stroke-linecap="round"/>
+          <path class="quill" d="M64 31C47 33 37 47 36 67c10-4 18-11 23-21-4 1-7 1-10 1 6-3 11-8 15-16z" fill="url(#ink)"/>
+        </svg>
+        <a class="badge" href="https://github.com/rupinder-developer/plume"><span class="dot"></span>Free &amp; open source for macOS <span class="arrow">→</span></a>
+        <h1>Select. Press <span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>R</kbd></span><br><em>Send something better.</em></h1>
+        <div class="stroke" aria-hidden="true"></div>
+        <p class="lead">Plume rewrites and proofreads text in any app, using the AI you already have. No new window, no copy and paste. It lives in your menu bar.</p>
+        <div class="cta">
+          <a class="btn primary lg" href="https://github.com/rupinder-developer/plume/releases/latest/download/Plume.dmg"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.830-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for Mac</a>
+          <a class="btn lg" href="https://github.com/rupinder-developer/plume">View on GitHub</a>
+        </div>
+        <p class="meta">macOS 14 or later · Apple silicon &amp; Intel · Signed &amp; notarized by Apple</p>
+
+        <div class="demo reveal" aria-label="Plume rewriting a Slack message">
+          <img class="panel-shot" src="assets/screens/panel.png" width="460" alt="The Plume panel with the rewritten message, tone chips, a follow-up box and a Replace button">
+          <div class="compose">
+            <div class="compose-bar"><span></span><span></span><span></span><b>#team-platform</b></div>
+            <div class="compose-body">
+              <div class="msg"><i class="a2"></i><div><b>Product</b> <small>10:31</small><p>QA flagged the login timeout again on the 2.4 build 😬</p></div></div>
+              <div class="msg"><i class="a3"></i><div><b>Design</b> <small>10:36</small><p>Same here, it logged me out after switching apps.</p></div></div>
+              <div class="msg"><i></i><div><b>Teammate</b> <small>10:42</small><p>Any update on the login timeout bug?</p></div></div>
+              <div class="input"><mark>hey so i looked into it, the issue is the token not refreshing when app is in background, i will fix it today probably and push the pr</mark></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Works in -->
+    <section class="works reveal" aria-label="Works in">
+      <div class="wrap">
+        <p>Works wherever you write</p>
+        <div class="apps"><span>Slack</span><span>Jira</span><span>Linear</span><span>Mail</span><span>Notion</span><span>GitHub</span><span>Messages</span><span>Chrome</span><span>Safari</span><span>Notes</span></div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="eyebrow">How it works</p>
+          <h2>No new app to open.</h2>
+          <p class="sub">Three keystrokes between a rough draft and a message you're happy to send.</p>
+        </div>
+        <ol class="steps">
+          <li class="reveal"><span class="n">1</span><b>Select</b><p>Highlight a message, comment or email in any app.</p></li>
+          <li class="reveal"><span class="n">2</span><b>Press <kbd class="sm">⌥</kbd><kbd class="sm">⌘</kbd><kbd class="sm">R</kbd></b><p>Plume rewrites it in a panel right above your text. <kbd class="sm">⌥</kbd><kbd class="sm">⌘</kbd><kbd class="sm">G</kbd> fixes grammar only.</p></li>
+          <li class="reveal"><span class="n">3</span><b>Refine, then <kbd class="sm">↩</kbd></b><p>Ask for “shorter” or “more formal”, then press Return to paste it over your selection.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="eyebrow">Features</p>
+          <h2>Small app. Big difference.</h2>
+        </div>
+        <div class="bento">
+          <article class="card wide reveal">
+            <div class="copy">
+              <h3>Not quite right? Just say so.</h3>
+              <p>Type what to change and Plume revises its latest version. Switch tone with one click (⌘1–9), try another model for a single rewrite, or undo to go back.</p>
+              <ul class="ticks">
+                <li>Rephrase, Grammar, Professional, Shorter, Friendlier</li>
+                <li>Your own styles, like “Jira comment”</li>
+                <li>“My voice”: no emojis, British English, whatever you like</li>
+              </ul>
+            </div>
+            <img src="assets/screens/panel-refine.png" loading="lazy" alt="Plume after two follow-up requests">
+          </article>
+          <article class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+            <h3>The AI you already pay for</h3>
+            <p>Your signed-in Claude Code or Codex CLI, a local model, or Apple Intelligence. No API keys, no extra subscription.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+            <h3>Private by design</h3>
+            <p>No server, no account, no analytics. Text goes only to the provider you pick, and never leaves your Mac with a local model.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+            <h3>Lives in the menu bar</h3>
+            <p>No Dock icon, no window to manage. Hide the icon too: the shortcut keeps working.</p>
+          </article>
+          <article class="card reveal">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3>Updates itself</h3>
+            <p>Checks GitHub once a day, verifies the signature, and installs quietly in the background.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Providers -->
+    <section class="section" id="providers">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="eyebrow">Bring your own AI</p>
+          <h2>Pick your model. Switch any time.</h2>
+          <p class="sub">On first launch Plume checks what's installed and signed in, and walks you through the rest.</p>
+        </div>
+        <div class="providers reveal">
+          <div class="provider"><span class="logo"><img src="assets/logos/claude.svg" alt=""></span><div><b>Claude Code</b><small>Your Claude plan</small></div></div>
+          <div class="provider"><span class="logo"><img src="assets/logos/openai.svg" alt=""></span><div><b>Codex CLI</b><small>Your ChatGPT plan</small></div></div>
+          <div class="provider"><span class="logo"><img src="assets/logos/ollama.svg" alt=""></span><div><b>Ollama</b><small>Local and offline</small></div></div>
+          <div class="provider"><span class="logo"><img src="assets/logos/apple.svg" alt=""></span><div><b>Apple Intelligence</b><small>On-device and free</small></div></div>
+        </div>
+        <div class="gallery">
+          <figure class="reveal"><img src="assets/screens/onboarding-provider.png" loading="lazy" alt="Choose Claude Code, Codex CLI, a local model or Apple Intelligence"><figcaption>Finds what's installed and signed in.</figcaption></figure>
+          <figure class="reveal"><img src="assets/screens/onboarding-setup.png" loading="lazy" alt="Setting up Codex CLI"><figcaption>Shows the commands, then waits for you.</figcaption></figure>
+          <figure class="reveal"><img src="assets/screens/settings-providers.png" loading="lazy" alt="Provider settings with a model picker"><figcaption>Any model, or a custom model ID.</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Open source -->
+    <section class="section">
+      <div class="wrap">
+        <div class="oss reveal">
+          <div>
+            <p class="eyebrow left">Open source</p>
+            <h2 class="left">Read every line.</h2>
+            <p>Plume is MIT licensed and built in native Swift with no dependencies. Report a bug, add a provider, or just see how it works.</p>
+          </div>
+          <a class="btn lg" href="https://github.com/rupinder-developer/plume">github.com/rupinder-developer/plume →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="wrap narrow">
+        <div class="head reveal">
+          <p class="eyebrow">FAQ</p>
+          <h2>Questions</h2>
+        </div>
+        <div class="faq reveal">
+          <details open><summary>Do I need an API key?</summary><p>No. If Claude Code or Codex CLI is installed and signed in, Plume uses it with your existing plan. A local model (Ollama or LM Studio) or Apple Intelligence works for free.</p></details>
+          <details><summary>Why does it need Accessibility permission?</summary><p>To read the text you selected and paste the result back. Plume only does this when you press the shortcut, and nothing is stored.</p></details>
+          <details><summary>Does it work offline?</summary><p>Yes, with Ollama, LM Studio or Apple Intelligence. Plume can also fall back to one of them when your default provider is unreachable.</p></details>
+          <details><summary>Which apps does it work in?</summary><p>Any app where you can select text: Slack, Jira, Linear, Mail, Notes, Messages, browsers, editors and more.</p></details>
+          <details><summary>Why isn't it on the Mac App Store?</summary><p>App Store apps can't use Claude Code or Codex CLI, or update themselves. Plume is signed and notarized by Apple, so it opens without warnings.</p></details>
+          <details><summary>How do I quit it?</summary><p>Choose “Quit Plume completely” in the menu bar menu or in Settings. ⌘Q only closes Plume's windows, so your shortcut keeps working.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final call to action -->
+    <section class="final">
+      <div class="glow bottom" aria-hidden="true"></div>
+      <div class="wrap reveal">
+        <svg class="final-mark"><use href="#plume"/></svg>
+        <h2>Write it once.<br><em>Send it better.</em></h2>
+        <div class="cta">
+          <a class="btn primary lg" href="https://github.com/rupinder-developer/plume/releases/latest/download/Plume.dmg">Download for Mac</a>
+          <a class="btn lg" href="https://github.com/rupinder-developer/plume">View on GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <span class="brand small"><span class="brand-mark sm"><svg><use href="#plume"/></svg></span>Plume</span>
+      <span class="links"><a href="https://github.com/rupinder-developer/plume">Source</a><a href="https://github.com/rupinder-developer/plume/releases">Releases</a><a href="https://github.com/rupinder-developer/plume/issues">Report a problem</a></span>
+      <span class="muted">© 2026 Rupinder Singh · MIT License. Claude, OpenAI, Ollama and Apple logos are trademarks of their owners.</span>
+    </div>
+  </footer>
+
+  <script>
+    // The header is part of the hero until you scroll; then it becomes a blurred black bar.
+    const nav = document.getElementById("nav");
+    const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 12);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    // Fade sections in as they come into view.
+    if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      }, { rootMargin: "0px 0px -8% 0px" });
+      document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 60 + "ms"; io.observe(el); });
+    } else {
+      document.querySelectorAll(".reveal").forEach((el) => el.classList.add("in"));
+    }
+  </script>
+</body>
+</html>
