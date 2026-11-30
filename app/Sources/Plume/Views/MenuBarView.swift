@@ -31,7 +31,7 @@ struct MenuBarView: View {
                 ForEach(ProviderID.allCases) { id in
                     let ready = store.status(id).isReady
                     Section(id.name + (ready ? "" : " · \(store.status(id).label.lowercased())")) {
-                        ForEach(store.modelOptions(for: id)) { option in
+                        ForEach(store.menuOptions(for: id)) { option in
                             Button {
                                 store.defaultProvider = id
                                 store.setModel(option.id, for: id)

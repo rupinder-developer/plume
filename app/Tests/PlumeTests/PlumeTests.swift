@@ -85,6 +85,29 @@ final class ParserTests: XCTestCase {
         XCTAssertFalse(args.contains("--model"))
         XCTAssertEqual(args.last, "-")
     }
+
+    func testClaudeModelList() {
+        XCTAssertNil(ClaudeEngine.parseModelList(#"{"type":"system","subtype":"init"}"#))
+        XCTAssertNil(ClaudeEngine.parseModelList(#"{"type":"control_response","response":{"request_id":"other","response":{}}}"#))
+        let line = #"{"type":"control_response","response":{"subtype":"success","request_id":"plume-models","response":{"models":[{"value":"default","displayName":"Default (recommended)"},{"value":"haiku","displayName":"Haiku 5.5"},{"value":"claude-opus-5","displayName":"Opus 5"}]}}}"#
+        let models = ClaudeEngine.parseModelList(line)
+        XCTAssertEqual(models?.map(\.id), ["", "haiku", "claude-opus-5"])
+        XCTAssertEqual(models?.map(\.name), ["Default", "Haiku 5.5", "Opus 5"])
+        XCTAssertEqual(models?[1].note, "fastest")
+        XCTAssertTrue(ClaudeEngine.isAlias("sonnet"))
+        XCTAssertFalse(ClaudeEngine.isAlias("claude-sonnet-5-5"))
+    }
+
+    func testCodexModelList() {
+        XCTAssertNil(CodexEngine.parseModelList(#"{"id":1,"result":{}}"#))
+        XCTAssertNil(CodexEngine.parseModelList(#"{"method":"remoteControl/status/changed","params":{}}"#))
+        let line = #"{"id":2,"result":{"data":[{"id":"a","model":"model-a","displayName":"Model A","hidden":false,"isDefault":true},{"id":"b","model":"model-b","displayName":"","hidden":false,"isDefault":false},{"id":"c","model":"model-c","hidden":true}],"nextCursor":null}}"#
+        let models = CodexEngine.parseModelList(line)
+        XCTAssertEqual(models?.map(\.id), ["model-a", "model-b"])
+        XCTAssertEqual(models?.map(\.name), ["Model A", "model-b"])
+        XCTAssertEqual(models?.first?.note, "Codex default")
+        XCTAssertEqual(CodexEngine.parseModelList(#"{"id":2,"error":{"message":"unknown method"}}"#), [])
+    }
 }
 
 final class ShortcutTests: XCTestCase {

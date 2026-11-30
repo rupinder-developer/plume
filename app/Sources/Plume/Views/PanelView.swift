@@ -77,7 +77,7 @@ struct PanelView: View {
             ForEach(ProviderID.allCases) { id in
                 let ready = providers.status(id).isReady
                 Section(id.name + (ready ? "" : " · \(providers.status(id).label.lowercased())")) {
-                    ForEach(providers.modelOptions(for: id)) { option in
+                    ForEach(providers.menuOptions(for: id, including: session.provider == id ? session.model : nil)) { option in
                         Button {
                             session.use(provider: id, model: option.id)
                         } label: {

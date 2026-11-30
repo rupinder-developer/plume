@@ -10,6 +10,38 @@ struct ClaudeEngine: RewriteEngine {
         ModelOption(id: "opus", name: "Opus", note: "best"),
     ]
 
+    /// Asks Claude Code which models this account can use: the list its `/model` picker shows.
+    /// Uses the same `initialize` request as the Agent SDK; no prompt is sent, so it costs nothing.
+    /// Returns an empty list if Claude Code is too old or doesn't answer in time. Blocking.
+    static func availableModels(path: String) -> [ModelOption] {
+        let args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+                    "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]
+        let request = #"{"type":"control_request","request_id":"plume-models","request":{"subtype":"initialize"}}"# + "\n"
+        return Shell.ask(path, args, send: request, answer: parseModelList) ?? []
+    }
+
+    /// Reads the reply to the `initialize` request. nil for any other line.
+    static func parseModelList(_ line: String) -> [ModelOption]? {
+        guard let data = line.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              obj["type"] as? String == "control_response",
+              let response = obj["response"] as? [String: Any],
+              response["request_id"] as? String == "plume-models"
+        else { return nil }
+        guard let list = (response["response"] as? [String: Any])?["models"] as? [[String: Any]] else { return [] }
+        let notes = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0.note) })
+        return list.compactMap { m in
+            guard let value = m["value"] as? String, !value.isEmpty else { return nil }
+            let name = (m["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? value
+            // "default" is whatever the user picked in Claude Code; Plume expresses that by passing no --model.
+            if value == "default" { return ModelOption(id: "", name: "Default", note: "from your Claude Code settings") }
+            return ModelOption(id: value, name: name, note: notes[value] ?? "")
+        }
+    }
+
+    /// Short names like "sonnet" that always point at the newest version, as opposed to pinned IDs.
+    static func isAlias(_ id: String) -> Bool { !id.hasPrefix("claude-") }
+
     static func arguments(system: String, model: String) -> [String] {
         var args = ["-p",
                     "--output-format", "stream-json", "--verbose", "--include-partial-messages",
@@ -96,6 +128,35 @@ struct CodexEngine: RewriteEngine {
     static let models = [
         ModelOption(id: "", name: "Default", note: "from your Codex config"),
     ]
+
+    /// Asks Codex which models this account can use, through `codex app-server`'s `model/list`.
+    /// Returns an empty list if Codex is too old or doesn't answer in time. Blocking.
+    static func availableModels(path: String) -> [ModelOption] {
+        let requests = [
+            #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"plume","version":"1.0"}}}"#,
+            #"{"method":"initialized"}"#,
+            #"{"id":2,"method":"model/list","params":{}}"#,
+        ].joined(separator: "\n") + "\n"
+        return Shell.ask(path, ["app-server"], send: requests, answer: parseModelList) ?? []
+    }
+
+    /// Reads the `model/list` reply (request id 2). nil for any other line.
+    static func parseModelList(_ line: String) -> [ModelOption]? {
+        guard let data = line.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (obj["id"] as? Int) == 2
+        else { return nil }
+        guard let result = obj["result"] as? [String: Any],
+              let list = result["data"] as? [[String: Any]]
+        else { return [] }
+        return list.compactMap { m in
+            guard m["hidden"] as? Bool != true,
+                  let id = (m["model"] as? String) ?? (m["id"] as? String), !id.isEmpty
+            else { return nil }
+            let name = (m["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id
+            return ModelOption(id: id, name: name, note: m["isDefault"] as? Bool == true ? "Codex default" : "")
+        }
+    }
 
     static func arguments(model: String, outputFile: String) -> [String] {
         var args = ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",

@@ -10,6 +10,9 @@ final class ProviderStore {
     private(set) var paths: [ProviderID: String] = [:]
     private(set) var versions: [ProviderID: String] = [:]
     private(set) var localModels: [String] = []
+    /// Models each CLI reports for this account; empty until it answers.
+    private(set) var claudeModels: [ModelOption] = []
+    private(set) var codexModels: [ModelOption] = []
 
     var defaultProvider: ProviderID {
         didSet { Prefs.set(defaultProvider.rawValue, Prefs.defaultProvider) }
@@ -100,11 +103,23 @@ final class ProviderStore {
 
     func modelOptions(for id: ProviderID) -> [ModelOption] {
         switch id {
-        case .claude: return ClaudeEngine.models
-        case .codex: return CodexEngine.models
+        case .claude: return claudeModels.isEmpty ? ClaudeEngine.models : claudeModels
+        case .codex: return CodexEngine.models + codexModels
         case .apple: return [ModelOption(id: "", name: "On-device", note: "offline")]
         case .local: return localModels.map { ModelOption(id: $0, name: $0, note: "") }
         }
+    }
+
+    /// The options for quick model menus: `modelOptions` plus a custom model ID set in Settings, so it stays pickable.
+    func menuOptions(for id: ProviderID, including current: String? = nil) -> [ModelOption] {
+        var options = modelOptions(for: id)
+        guard id == .claude || id == .codex else { return options }
+        // Claude Code also lists every pinned version; the short menus keep to the always-newest names.
+        if id == .claude { options = options.filter { ClaudeEngine.isAlias($0.id) } }
+        for m in [model(for: id), current ?? ""] where !m.isEmpty && !options.contains(where: { $0.id == m }) {
+            options.append(ModelOption(id: m, name: m, note: "custom"))
+        }
+        return options
     }
 
     /// "Haiku", "qwen3:4b", "claude-sonnet-5-5"…
@@ -171,6 +186,15 @@ final class ProviderStore {
             paths[id] = exe
             versions[id] = result.version
             statuses[id] = result.status
+            let found: [ModelOption]
+            if let exe, result.status.isReady {
+                found = await Task.detached {
+                    id == .claude ? ClaudeEngine.availableModels(path: exe) : CodexEngine.availableModels(path: exe)
+                }.value
+            } else {
+                found = []
+            }
+            if id == .claude { claudeModels = found } else { codexModels = found }
         case .local:
             guard let url = URL(string: localBaseURL) else { statuses[id] = .unavailable("The address isn't valid."); return }
             do {

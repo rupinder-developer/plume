@@ -165,6 +165,50 @@ enum Shell {
         }
     }
 
+    /// Starts a tool, writes `send` to it while keeping its input open, and reads its output lines
+    /// until `answer` returns a value. Then stops the tool. nil if it exits or times out first. Blocking.
+    static func ask<T>(
+        _ executable: String,
+        _ arguments: [String],
+        send: String,
+        timeout: TimeInterval = 20,
+        answer: (String) -> T?
+    ) -> T? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        process.currentDirectoryURL = Env.workDirectory
+        process.environment = Env.environment
+        let inPipe = Pipe(), outPipe = Pipe()
+        process.standardInput = inPipe
+        process.standardOutput = outPipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        // Some tools exit as soon as their input closes, before answering, so it stays open until the end.
+        try? inPipe.fileHandleForWriting.write(contentsOf: Data(send.utf8))
+
+        let timer = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
+        defer {
+            timer.cancel()
+            try? inPipe.fileHandleForWriting.close()
+            if process.isRunning { process.terminate() }
+        }
+
+        let reader = outPipe.fileHandleForReading
+        var buffer = Data()
+        while true {
+            let chunk = reader.availableData
+            if chunk.isEmpty { return nil }
+            buffer.append(chunk)
+            while let newline = buffer.firstIndex(of: 0x0A) {
+                let line = String(decoding: buffer[buffer.startIndex..<newline], as: UTF8.self)
+                buffer.removeSubrange(buffer.startIndex...newline)
+                if let value = answer(line) { return value }
+            }
+        }
+    }
+
     /// Expands a leading `~` to the home directory.
     static func expand(_ path: String) -> String {
         if path == "~" { return home }
