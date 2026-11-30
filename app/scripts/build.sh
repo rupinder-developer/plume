@@ -5,8 +5,8 @@
 #   NOTARIZE=0 ./scripts/build.sh      # signed, skip notarisation (faster while iterating)
 #   SIGN_IDENTITY=- ./scripts/build.sh # ad-hoc signed (contributors without a Developer ID)
 #
-# Notarisation uses the notarytool profile in NOTARY_PROFILE (default "pocket-album"). Create it once with:
-#   xcrun notarytool store-credentials pocket-album --apple-id <apple id> --team-id <team id>
+# Notarisation uses the notarytool profile in NOTARY_PROFILE (default "app-builder"). Create it once with:
+#   xcrun notarytool store-credentials app-builder --apple-id <apple id> --team-id <team id>
 
 set -euo pipefail
 
@@ -66,7 +66,7 @@ codesign --verify --strict "$APP"
 
 # Notarise and staple, so the app opens on any Mac without a warning.
 if [[ -n "${SIGN_IDENTITY:-}" && "$SIGN_IDENTITY" == Developer\ ID* && "${NOTARIZE:-1}" != 0 ]]; then
-  PROFILE="${NOTARY_PROFILE:-pocket-album}"
+  PROFILE="${NOTARY_PROFILE:-app-builder}"
   echo "Notarising with profile \"$PROFILE\" (a few minutes)…"
   ZIP="$DIST/notarize.zip"
   ditto -c -k --keepParent "$APP" "$ZIP"
