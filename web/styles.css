@@ -141,9 +141,9 @@ h2 { font-size: clamp(32px, 5vw, 54px); letter-spacing: -.045em; line-height: 1.
 .card p { margin: 0; color: var(--t2); font-size: 15.5px; }
 .icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 22px; background: rgba(255, 255, 255, .05); border: 1px solid var(--k4); color: var(--t1); }
 .icon svg { width: 22px; height: 22px; }
-.ticks { list-style: none; padding: 0; margin: 22px 0 0; color: var(--t2); font-size: 15px; }
-.ticks li { padding-left: 28px; position: relative; margin: 11px 0; }
-.ticks li::before { content: ""; position: absolute; left: 0; top: .55em; width: 14px; height: 2px; border-radius: 2px; background: var(--spectrum); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.chips span { font-size: 14px; color: var(--t1); border: 1px solid var(--k4); background: rgba(255, 255, 255, .04); border-radius: 999px; padding: 6px 13px; }
+.chips span.add { color: var(--t3); border-style: dashed; }
 
 /* Providers */
 .providers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 44px; }
@@ -188,6 +188,10 @@ footer { border-top: 1px solid var(--k2); }
 .js .reveal.in { opacity: 1; transform: none; }
 
 @media (max-width: 900px) {
+  /* Too narrow to float the panel over the chat: show the chat, then the panel popping up from the selected text */
+  .demo { display: flex; flex-direction: column; margin-top: 56px; }
+  .compose { order: 1; }
+  .panel-shot { order: 2; position: relative; right: auto; bottom: auto; width: min(460px, calc(100% - 24px)); margin: -12px auto 0; }
   .providers { grid-template-columns: repeat(2, 1fr); }
   .card.wide { grid-template-columns: 1fr; padding: 28px; }
   .gallery { grid-template-columns: 1fr; }
@@ -206,7 +210,7 @@ footer { border-top: 1px solid var(--k2); }
   .bento { grid-template-columns: 1fr; }
   .card, .card.wide { grid-column: auto; }
   .providers { grid-template-columns: 1fr; }
-  .panel-shot { position: relative; right: auto; bottom: auto; width: 100%; margin: 0 0 16px; }
+  .msg.older { display: none; }
   .compose-bar b { margin-right: 0; }
   .oss { padding: 28px; }
   .section { padding-top: 88px; }

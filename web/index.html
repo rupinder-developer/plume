@@ -57,20 +57,20 @@
         <a class="badge" href="https://github.com/rupinder-developer/plume"><span class="dot"></span>Free &amp; open source for macOS <span class="arrow">→</span></a>
         <h1>Select. Press <span class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>R</kbd></span><br><em>Send something better.</em></h1>
         <div class="stroke" aria-hidden="true"></div>
-        <p class="lead">Plume rewrites and proofreads text in any app, using the AI you already have. No new window, no copy and paste. It lives in your menu bar.</p>
+        <p class="lead">Rewrite text in any app with the AI you already have.</p>
         <div class="cta">
           <a class="btn primary lg" href="https://github.com/rupinder-developer/plume/releases/latest/download/Plume.dmg"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.830-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Download for Mac</a>
           <a class="btn lg" href="https://github.com/rupinder-developer/plume">View on GitHub</a>
         </div>
-        <p class="meta">macOS 14 or later · Apple silicon &amp; Intel · Signed &amp; notarized by Apple</p>
+        <p class="meta">macOS 14+ · Notarized by Apple</p>
 
         <div class="demo reveal" aria-label="Plume rewriting a Slack message">
           <img class="panel-shot" src="assets/screens/panel.png" width="460" alt="The Plume panel with the rewritten message, tone chips, a follow-up box and a Replace button">
           <div class="compose">
             <div class="compose-bar"><span></span><span></span><span></span><b>#team-platform</b></div>
             <div class="compose-body">
-              <div class="msg"><i class="a2"></i><div><b>Product</b> <small>10:31</small><p>QA flagged the login timeout again on the 2.4 build 😬</p></div></div>
-              <div class="msg"><i class="a3"></i><div><b>Design</b> <small>10:36</small><p>Same here, it logged me out after switching apps.</p></div></div>
+              <div class="msg older"><i class="a2"></i><div><b>Product</b> <small>10:31</small><p>QA flagged the login timeout again on the 2.4 build 😬</p></div></div>
+              <div class="msg older"><i class="a3"></i><div><b>Design</b> <small>10:36</small><p>Same here, it logged me out after switching apps.</p></div></div>
               <div class="msg"><i></i><div><b>Teammate</b> <small>10:42</small><p>Any update on the login timeout bug?</p></div></div>
               <div class="input"><mark>hey so i looked into it, the issue is the token not refreshing when app is in background, i will fix it today probably and push the pr</mark></div>
             </div>
@@ -92,13 +92,12 @@
       <div class="wrap">
         <div class="head reveal">
           <p class="eyebrow">How it works</p>
-          <h2>No new app to open.</h2>
-          <p class="sub">Three keystrokes between a rough draft and a message you're happy to send.</p>
+          <h2>Three keys. That's it.</h2>
         </div>
         <ol class="steps">
-          <li class="reveal"><span class="n">1</span><b>Select</b><p>Highlight a message, comment or email in any app.</p></li>
-          <li class="reveal"><span class="n">2</span><b>Press <kbd class="sm">⌥</kbd><kbd class="sm">⌘</kbd><kbd class="sm">R</kbd></b><p>Plume rewrites it in a panel right above your text. <kbd class="sm">⌥</kbd><kbd class="sm">⌘</kbd><kbd class="sm">G</kbd> fixes grammar only.</p></li>
-          <li class="reveal"><span class="n">3</span><b>Refine, then <kbd class="sm">↩</kbd></b><p>Ask for “shorter” or “more formal”, then press Return to paste it over your selection.</p></li>
+          <li class="reveal"><span class="n">1</span><b>Select</b><p>Any text, in any app.</p></li>
+          <li class="reveal"><span class="n">2</span><b>Press <kbd class="sm">⌥</kbd><kbd class="sm">⌘</kbd><kbd class="sm">R</kbd></b><p>Get a rewrite in place.</p></li>
+          <li class="reveal"><span class="n">3</span><b>Press <kbd class="sm">↩</kbd></b><p>It replaces your text.</p></li>
         </ol>
       </div>
     </section>
@@ -114,34 +113,30 @@
           <article class="card wide reveal">
             <div class="copy">
               <h3>Not quite right? Just say so.</h3>
-              <p>Type what to change and Plume revises its latest version. Switch tone with one click (⌘1–9), try another model for a single rewrite, or undo to go back.</p>
-              <ul class="ticks">
-                <li>Rephrase, Grammar, Professional, Shorter, Friendlier</li>
-                <li>Your own styles, like “Jira comment”</li>
-                <li>“My voice”: no emojis, British English, whatever you like</li>
-              </ul>
+              <p>Type “shorter” or “more formal”, or pick a tone.</p>
+              <div class="chips"><span>Rephrase</span><span>Grammar</span><span>Professional</span><span>Shorter</span><span>Friendlier</span><span class="add">+ Your own</span></div>
             </div>
             <img src="assets/screens/panel-refine.png" loading="lazy" alt="Plume after two follow-up requests">
           </article>
           <article class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
-            <h3>The AI you already pay for</h3>
-            <p>Your signed-in Claude Code or Codex CLI, a local model, or Apple Intelligence. No API keys, no extra subscription.</p>
+            <h3>Your AI</h3>
+            <p>No API keys. No new subscription.</p>
           </article>
           <article class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
-            <h3>Private by design</h3>
-            <p>No server, no account, no analytics. Text goes only to the provider you pick, and never leaves your Mac with a local model.</p>
+            <h3>Private</h3>
+            <p>No server, no account, no tracking.</p>
           </article>
           <article class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-            <h3>Lives in the menu bar</h3>
-            <p>No Dock icon, no window to manage. Hide the icon too: the shortcut keeps working.</p>
+            <h3>Menu bar only</h3>
+            <p>No Dock icon, no windows.</p>
           </article>
           <article class="card reveal">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <h3>Updates itself</h3>
-            <p>Checks GitHub once a day, verifies the signature, and installs quietly in the background.</p>
+            <p>Quietly, in the background.</p>
           </article>
         </div>
       </div>
@@ -153,7 +148,6 @@
         <div class="head reveal">
           <p class="eyebrow">Bring your own AI</p>
           <h2>Pick your model. Switch any time.</h2>
-          <p class="sub">On first launch Plume checks what's installed and signed in, and walks you through the rest.</p>
         </div>
         <div class="providers reveal">
           <div class="provider"><span class="logo"><img src="assets/logos/claude.svg" alt=""></span><div><b>Claude Code</b><small>Your Claude plan</small></div></div>
@@ -162,9 +156,9 @@
           <div class="provider"><span class="logo"><img src="assets/logos/apple.svg" alt=""></span><div><b>Apple Intelligence</b><small>On-device and free</small></div></div>
         </div>
         <div class="gallery">
-          <figure class="reveal"><img src="assets/screens/onboarding-provider.png" loading="lazy" alt="Choose Claude Code, Codex CLI, a local model or Apple Intelligence"><figcaption>Finds what's installed and signed in.</figcaption></figure>
-          <figure class="reveal"><img src="assets/screens/onboarding-setup.png" loading="lazy" alt="Setting up Codex CLI"><figcaption>Shows the commands, then waits for you.</figcaption></figure>
-          <figure class="reveal"><img src="assets/screens/settings-providers.png" loading="lazy" alt="Provider settings with a model picker"><figcaption>Any model, or a custom model ID.</figcaption></figure>
+          <figure class="reveal"><img src="assets/screens/onboarding-provider.png" loading="lazy" alt="Choose Claude Code, Codex CLI, a local model or Apple Intelligence"><figcaption>Detects your setup</figcaption></figure>
+          <figure class="reveal"><img src="assets/screens/onboarding-setup.png" loading="lazy" alt="Setting up Codex CLI"><figcaption>Guides the rest</figcaption></figure>
+          <figure class="reveal"><img src="assets/screens/settings-providers.png" loading="lazy" alt="Provider settings with a model picker"><figcaption>Pick any model</figcaption></figure>
         </div>
       </div>
     </section>
@@ -176,7 +170,7 @@
           <div>
             <p class="eyebrow left">Open source</p>
             <h2 class="left">Read every line.</h2>
-            <p>Plume is MIT licensed and built in native Swift with no dependencies. Report a bug, add a provider, or just see how it works.</p>
+            <p>MIT licensed. Native Swift. No dependencies.</p>
           </div>
           <a class="btn lg" href="https://github.com/rupinder-developer/plume">github.com/rupinder-developer/plume →</a>
         </div>
@@ -191,12 +185,11 @@
           <h2>Questions</h2>
         </div>
         <div class="faq reveal">
-          <details open><summary>Do I need an API key?</summary><p>No. If Claude Code or Codex CLI is installed and signed in, Plume uses it with your existing plan. A local model (Ollama or LM Studio) or Apple Intelligence works for free.</p></details>
-          <details><summary>Why does it need Accessibility permission?</summary><p>To read the text you selected and paste the result back. Plume only does this when you press the shortcut, and nothing is stored.</p></details>
-          <details><summary>Does it work offline?</summary><p>Yes, with Ollama, LM Studio or Apple Intelligence. Plume can also fall back to one of them when your default provider is unreachable.</p></details>
-          <details><summary>Which apps does it work in?</summary><p>Any app where you can select text: Slack, Jira, Linear, Mail, Notes, Messages, browsers, editors and more.</p></details>
-          <details><summary>Why isn't it on the Mac App Store?</summary><p>App Store apps can't use Claude Code or Codex CLI, or update themselves. Plume is signed and notarized by Apple, so it opens without warnings.</p></details>
-          <details><summary>How do I quit it?</summary><p>Choose “Quit Plume completely” in the menu bar menu or in Settings. ⌘Q only closes Plume's windows, so your shortcut keeps working.</p></details>
+          <details open><summary>Do I need an API key?</summary><p>No. It uses your signed-in Claude Code or Codex CLI, or a free local model.</p></details>
+          <details><summary>Why does it need Accessibility permission?</summary><p>To read your selection and paste the result. Only when you press the shortcut.</p></details>
+          <details><summary>Does it work offline?</summary><p>Yes, with Ollama, LM Studio or Apple Intelligence.</p></details>
+          <details><summary>Why isn't it on the Mac App Store?</summary><p>App Store apps can't run Claude Code or Codex CLI. Plume is notarized by Apple instead.</p></details>
+          <details><summary>How do I quit it?</summary><p>Use “Quit Plume completely” in the menu. ⌘Q only closes its windows.</p></details>
         </div>
       </div>
     </section>
