@@ -229,8 +229,8 @@ final class ProviderStore {
                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                let loggedIn = obj["loggedIn"] as? Bool {
                 if loggedIn {
-                    let plan = (obj["subscriptionType"] as? String).map { " · \($0.capitalized) plan" } ?? ""
-                    return (.ready("\(shown) · signed in\(plan)"), version)
+                    let account = Self.accountSummary(email: obj["email"] as? String, plan: obj["subscriptionType"] as? String)
+                    return (.ready("\(shown) · \(account)"), version)
                 }
                 return (.signedOut("Installed at \(shown), not signed in"), version)
             }
@@ -238,11 +238,24 @@ final class ProviderStore {
             return (r.ok ? .ready("\(shown) · signed in") : .ready(shown), version)
         case .codex:
             let r = Shell.run(path, ["login", "status"], timeout: 20)
-            if r.ok { return (.ready("\(shown) · signed in"), version) }
+            if r.ok {
+                let account = CodexEngine.account(path: path)
+                return (.ready("\(shown) · \(Self.accountSummary(email: account.email, plan: account.plan))"), version)
+            }
             return (.signedOut("Installed at \(shown), not signed in"), version)
         default:
             return (.notInstalled, nil)
         }
+    }
+
+    /// "signed in as you@example.com · Pro plan", leaving out whatever the CLI didn't report.
+    nonisolated static func accountSummary(email: String?, plan: String?) -> String {
+        var text = "signed in"
+        if let email = email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty { text += " as \(email)" }
+        if let plan = plan?.trimmingCharacters(in: .whitespacesAndNewlines), !plan.isEmpty {
+            text += " · \(plan.replacingOccurrences(of: "_", with: " ").capitalized) plan"
+        }
+        return text
     }
 
     // MARK: Demo
@@ -252,7 +265,7 @@ final class ProviderStore {
     func applyDemo() {
         demoOverride = true
         statuses = [
-            .claude: .ready("~/.local/bin/claude · signed in · Pro plan"),
+            .claude: .ready("~/.local/bin/claude · signed in as you@example.com · Pro plan"),
             .codex: .notInstalled,
             .local: .ready("3 models at localhost:11434"),
             .apple: .ready("On-device model"),

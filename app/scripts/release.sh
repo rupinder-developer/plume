@@ -90,10 +90,10 @@ if [[ "$PUBLISH" == 1 ]]; then
   TAG="v$VERSION"
   FILES=("$LATEST_DMG" "$DMG" "$ZIP" "$DIST/SHA256SUMS.txt")
   if gh release view "$TAG" >/dev/null 2>&1; then
-    echo "Replacing files on release $TAG…"
+    echo "Replacing files on release ${TAG}…"
     gh release upload "$TAG" "${FILES[@]}" --clobber
   else
-    echo "Creating release $TAG…"
+    echo "Creating release ${TAG}…"
     NOTES="$(mktemp)"
     if [[ -f "../.github/release-notes/$TAG.md" ]]; then cp "../.github/release-notes/$TAG.md" "$NOTES"; else echo "Plume $VERSION" > "$NOTES"; fi
     gh release create "$TAG" "${FILES[@]}" --target main --title "Plume $VERSION" --notes-file "$NOTES"

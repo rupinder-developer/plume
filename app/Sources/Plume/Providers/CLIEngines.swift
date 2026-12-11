@@ -158,6 +158,61 @@ struct CodexEngine: RewriteEngine {
         }
     }
 
+    /// The signed-in account's email and plan. Asks `codex app-server` (`account/read`) first, then falls
+    /// back to the sign-in file Codex keeps. Both nil when signed in with an API key. Blocking.
+    static func account(path: String) -> (email: String?, plan: String?) {
+        let requests = [
+            #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"plume","version":"1.0"}}}"#,
+            #"{"method":"initialized"}"#,
+            #"{"id":2,"method":"account/read","params":{"refreshToken":false}}"#,
+        ].joined(separator: "\n") + "\n"
+        let asked = Shell.ask(path, ["app-server"], send: requests, timeout: 10, answer: parseAccount)
+        if let asked, asked.email != nil { return (asked.email, asked.plan) }
+        let home = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? Shell.expand("~/.codex")
+        if let data = FileManager.default.contents(atPath: home + "/auth.json"), let saved = parseAuthFile(data) {
+            return (saved.email, asked?.plan ?? saved.plan)
+        }
+        return (nil, asked?.plan)
+    }
+
+    struct Account: Equatable {
+        var email: String?
+        var plan: String?
+    }
+
+    /// Reads the `account/read` reply (request id 2). nil for any other line.
+    static func parseAccount(_ line: String) -> Account? {
+        guard let data = line.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (obj["id"] as? Int) == 2
+        else { return nil }
+        let account = (obj["result"] as? [String: Any])?["account"] as? [String: Any]
+        return Account(email: nonEmpty(account?["email"]), plan: nonEmpty(account?["planType"]))
+    }
+
+    /// Reads the email and plan out of Codex's `auth.json` (they are claims of the ChatGPT ID token).
+    static func parseAuthFile(_ data: Data) -> Account? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let token = (obj["tokens"] as? [String: Any])?["id_token"] as? String
+        else { return nil }
+        let parts = token.split(separator: ".")
+        guard parts.count >= 2 else { return nil }
+        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+        guard let decoded = Data(base64Encoded: payload),
+              let claims = try? JSONSerialization.jsonObject(with: decoded) as? [String: Any]
+        else { return nil }
+        let auth = claims["https://api.openai.com/auth"] as? [String: Any]
+        let profile = claims["https://api.openai.com/profile"] as? [String: Any]
+        let account = Account(email: nonEmpty(claims["email"]) ?? nonEmpty(profile?["email"]),
+                              plan: nonEmpty(auth?["chatgpt_plan_type"]))
+        return account.email == nil && account.plan == nil ? nil : account
+    }
+
+    private static func nonEmpty(_ value: Any?) -> String? {
+        (value as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     static func arguments(model: String, outputFile: String) -> [String] {
         var args = ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
                     "--json", "--output-last-message", outputFile,

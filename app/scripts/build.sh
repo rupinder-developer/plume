@@ -56,7 +56,7 @@ if [[ -n "${BUILD_NUMBER:-}" ]]; then
 fi
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
-  echo "Signing with $SIGN_IDENTITY…"
+  echo "Signing with ${SIGN_IDENTITY}…"
   codesign --force --options runtime --timestamp --entitlements Resources/Plume.entitlements \
     --sign "$SIGN_IDENTITY" "$APP"
 else

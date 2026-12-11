@@ -108,6 +108,29 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(models?.first?.note, "Codex default")
         XCTAssertEqual(CodexEngine.parseModelList(#"{"id":2,"error":{"message":"unknown method"}}"#), [])
     }
+
+    func testAccountSummary() {
+        XCTAssertEqual(ProviderStore.accountSummary(email: "you@example.com", plan: "max"), "signed in as you@example.com · Max plan")
+        XCTAssertEqual(ProviderStore.accountSummary(email: "you@example.com", plan: nil), "signed in as you@example.com")
+        XCTAssertEqual(ProviderStore.accountSummary(email: nil, plan: "pro"), "signed in · Pro plan")
+        XCTAssertEqual(ProviderStore.accountSummary(email: "", plan: ""), "signed in")
+    }
+
+    func testCodexAccount() {
+        XCTAssertNil(CodexEngine.parseAccount(#"{"id":1,"result":{}}"#))
+        let chatgpt = #"{"id":2,"result":{"account":{"type":"chatgpt","email":"you@example.com","planType":"plus"},"requiresOpenaiAuth":true}}"#
+        XCTAssertEqual(CodexEngine.parseAccount(chatgpt), CodexEngine.Account(email: "you@example.com", plan: "plus"))
+        let apiKey = #"{"id":2,"result":{"account":{"type":"apiKey"},"requiresOpenaiAuth":true}}"#
+        XCTAssertEqual(CodexEngine.parseAccount(apiKey), CodexEngine.Account())
+        XCTAssertEqual(CodexEngine.parseAccount(#"{"id":2,"error":{"message":"unknown method"}}"#), CodexEngine.Account())
+
+        let claims = #"{"email":"you@example.com","https://api.openai.com/auth":{"chatgpt_plan_type":"pro"}}"#
+        let payload = Data(claims.utf8).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        let file = Data(#"{"OPENAI_API_KEY":null,"tokens":{"id_token":"e30.\#(payload).sig"}}"#.utf8)
+        XCTAssertEqual(CodexEngine.parseAuthFile(file), CodexEngine.Account(email: "you@example.com", plan: "pro"))
+        XCTAssertNil(CodexEngine.parseAuthFile(Data(#"{"OPENAI_API_KEY":"sk-x"}"#.utf8)))
+    }
 }
 
 final class ShortcutTests: XCTestCase {
