@@ -11,8 +11,7 @@ final class ProviderStore {
     private(set) var versions: [ProviderID: String] = [:]
     private(set) var localModels: [String] = []
     /// Models each CLI reports for this account; empty until it answers.
-    private(set) var claudeModels: [ModelOption] = []
-    private(set) var codexModels: [ModelOption] = []
+    private var cliModels: [ProviderID: [ModelOption]] = [:]
 
     var defaultProvider: ProviderID {
         didSet { Prefs.set(defaultProvider.rawValue, Prefs.defaultProvider) }
@@ -62,6 +61,7 @@ final class ProviderStore {
         }
     }
     private var models: [ProviderID: String] = [:]
+    private var efforts: [ProviderID: Effort] = [:]
     private var pathOverrides: [ProviderID: String] = [:]
 
     /// Set in demo mode so screenshots never depend on what's installed.
@@ -76,6 +76,7 @@ final class ProviderStore {
         localCustomURL = Prefs.string(Prefs.localBaseURL, default: "http://localhost:8080/v1")
         for id in ProviderID.allCases {
             models[id] = UserDefaults.standard.string(forKey: Prefs.model(id))
+            efforts[id] = Effort.levels([Prefs.string(Prefs.effort(id))]).first
             let p = Prefs.string(Prefs.cliPath(id))
             if !p.isEmpty { pathOverrides[id] = p }
         }
@@ -89,11 +90,7 @@ final class ProviderStore {
 
     func model(for id: ProviderID) -> String {
         if let m = models[id] { return m }
-        switch id {
-        case .claude: return "haiku"
-        case .codex, .apple: return ""
-        case .local: return localModels.first ?? ""
-        }
+        return id == .local ? localModels.first ?? "" : ""
     }
 
     func setModel(_ model: String, for id: ProviderID) {
@@ -103,28 +100,72 @@ final class ProviderStore {
 
     func modelOptions(for id: ProviderID) -> [ModelOption] {
         switch id {
-        case .claude: return claudeModels.isEmpty ? ClaudeEngine.models : claudeModels
-        case .codex: return CodexEngine.models + codexModels
+        case .claude, .codex:
+            // Until the CLI answers, only its default is certain to work.
+            return cliModels[id] ?? [ModelOption(id: "", name: "Default")]
         case .apple: return [ModelOption(id: "", name: "On-device", note: "offline")]
         case .local: return localModels.map { ModelOption(id: $0, name: $0, note: "") }
         }
     }
 
-    /// The options for quick model menus: `modelOptions` plus a custom model ID set in Settings, so it stays pickable.
+    /// The options for quick model menus: the current models, plus the one in use if it's older or a custom ID.
     func menuOptions(for id: ProviderID, including current: String? = nil) -> [ModelOption] {
-        var options = modelOptions(for: id)
-        guard id == .claude || id == .codex else { return options }
-        // Claude Code also lists every pinned version; the short menus keep to the always-newest names.
-        if id == .claude { options = options.filter { ClaudeEngine.isAlias($0.id) } }
-        for m in [model(for: id), current ?? ""] where !m.isEmpty && !options.contains(where: { $0.id == m }) {
-            options.append(ModelOption(id: m, name: m, note: "custom"))
+        let all = modelOptions(for: id)
+        var options = all.filter { !$0.isOlder }
+        guard id.cliName != nil else { return options }
+        for m in [model(for: id), current ?? ""] where !options.contains(where: { $0.id == m }) {
+            if let older = all.first(where: { $0.id == m }) { options.append(older) }
+            else if !m.isEmpty { options.append(ModelOption(id: m, name: m)) }
         }
         return options
     }
 
-    /// "Haiku", "qwen3:4b", "claude-sonnet-5-5"…
+    /// The providers worth listing in a menu: those that work, plus the one in use.
+    func menuProviders(including current: ProviderID) -> [ProviderID] {
+        ProviderID.allCases.filter { status($0).isReady || $0 == current }
+    }
+
+    // MARK: Effort
+
+    /// The effort chosen for a provider; nil = default.
+    func effort(for id: ProviderID) -> Effort? { efforts[id] }
+
+    func setEffort(_ effort: Effort?, for id: ProviderID) {
+        efforts[id] = effort
+        Prefs.set(effort?.id ?? "", Prefs.effort(id))
+    }
+
+    /// The effort levels to offer for a model. Empty when it has none, or the CLI didn't say.
+    func effortLevels(for id: ProviderID, model: String) -> [Effort] {
+        guard id.cliName != nil else { return [] }
+        guard let option = modelOptions(for: id).first(where: { $0.id == model }) else { return Effort.common }
+        // The default can stand for a model the list doesn't describe.
+        if option.efforts == nil, model.isEmpty, cliModels[id] != nil { return Effort.common }
+        return option.efforts ?? []
+    }
+
+    /// The effort to run with: the chosen one, unless this model is known not to support it.
+    func usableEffort(_ effort: Effort?, for id: ProviderID, model: String) -> Effort? {
+        guard let effort, id.cliName != nil else { return nil }
+        // Before the CLI has answered there's nothing to check against: trust the saved choice.
+        guard cliModels[id] != nil else { return effort }
+        return effortLevels(for: id, model: model).contains(effort) ? effort : nil
+    }
+
+    /// What the CLI uses for this model when no effort is chosen; nil if it didn't say.
+    func defaultEffort(for id: ProviderID, model: String) -> Effort? {
+        modelOptions(for: id).first { $0.id == model }?.defaultEffort
+    }
+
+    /// "High", or "Default · Medium" when nothing is chosen.
+    func effortTitle(_ effort: Effort?, for id: ProviderID, model: String) -> String {
+        if let effort { return effort.name }
+        return defaultEffort(for: id, model: model).map { "Default · \($0.name)" } ?? "Default"
+    }
+
+    /// The model that will run: "Haiku 5.5", "qwen3:4b". For a default, the model it stands for when known.
     func modelName(_ model: String, for id: ProviderID) -> String {
-        if let option = modelOptions(for: id).first(where: { $0.id == model }) { return option.name }
+        if let option = modelOptions(for: id).first(where: { $0.id == model }) { return model.isEmpty && !option.note.isEmpty && id != .apple ? option.note : option.name }
         return model.isEmpty ? (id == .apple ? "On-device" : "Default") : model
     }
 
@@ -168,7 +209,17 @@ final class ProviderStore {
 
     private var refreshing: Set<ProviderID> = []
 
+    private var lastFullRefresh = Date.distantPast
+
+    /// Asks the CLIs again if it's been a while, so models released while Plume is running show up.
+    func refreshIfStale() {
+        guard Date().timeIntervalSince(lastFullRefresh) > 3600 else { return }
+        lastFullRefresh = Date()
+        Task { await refreshAll() }
+    }
+
     func refreshAll() async {
+        lastFullRefresh = Date()
         await withTaskGroup(of: Void.self) { group in
             for id in ProviderID.allCases { group.addTask { await self.refresh(id) } }
         }
@@ -186,15 +237,12 @@ final class ProviderStore {
             paths[id] = exe
             versions[id] = result.version
             statuses[id] = result.status
-            let found: [ModelOption]
-            if let exe, result.status.isReady {
-                found = await Task.detached {
-                    id == .claude ? ClaudeEngine.availableModels(path: exe) : CodexEngine.availableModels(path: exe)
-                }.value
-            } else {
-                found = []
-            }
-            if id == .claude { claudeModels = found } else { codexModels = found }
+            guard let exe, result.status.isReady else { cliModels[id] = nil; return }
+            let found = await Task.detached {
+                id == .claude ? ClaudeEngine.availableModels(path: exe) : CodexEngine.availableModels(path: exe)
+            }.value
+            // Keep the last good list if the CLI didn't answer this time.
+            if !found.isEmpty { cliModels[id] = found }
         case .local:
             guard let url = URL(string: localBaseURL) else { statuses[id] = .unavailable("The address isn't valid."); return }
             do {
@@ -273,7 +321,12 @@ final class ProviderStore {
         versions = [.claude: "2.1.332"]
         paths = [.claude: Shell.expand("~/.local/bin/claude")]
         localModels = ["gemma3:4b", "llama3.2:3b", "qwen3:4b"]
+        let levels = Effort.levels(["low", "medium", "high", "xhigh", "max"])
+        cliModels = [.claude: [("", "Default", "Opus"), ("haiku", "Haiku", "Fastest for quick answers"),
+                               ("sonnet", "Sonnet", "Most efficient for simpler tasks"), ("opus", "Opus", "For complex work and everyday tasks")]
+            .map { ModelOption(id: $0.0, name: $0.1, note: $0.2, efforts: levels, defaultEffort: Effort("medium")) }]
         models = [.claude: "haiku", .local: "gemma3:4b"]
+        efforts = [:]
         defaultProvider = .claude
         fallbackProvider = .apple
     }

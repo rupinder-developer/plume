@@ -122,6 +122,7 @@ private struct ProviderSettings: View {
 
     var body: some View {
         SectionTitle(text: "Default")
+        .onAppear { store.refreshIfStale() }
         Card {
             Row {
                 RowLabel(title: "Use", detail: "For every rewrite. You can switch for a single rewrite from the panel.")
@@ -151,6 +152,7 @@ private struct ProviderSettings: View {
             .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Theme.text3)
         }
         ForEach(ProviderID.allCases) { id in ProviderCard(id: id) }
+        Text(ProviderID.disclaimer).font(.system(size: 11)).foregroundStyle(Theme.text3).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -158,6 +160,7 @@ private struct ProviderCard: View {
     let id: ProviderID
     @State private var store = ProviderStore.shared
     @State private var customModel = ""
+    @State private var editingCustom = false
     @State private var showSetup = false
     @State private var pathText = ""
 
@@ -183,9 +186,14 @@ private struct ProviderCard: View {
                 }
             }
             if store.status(id).isReady && id != .apple {
-                Row(last: id == .codex && false) {
+                Row {
                     RowLabel(title: "Model")
                 } trailing: { modelPicker }
+                if !store.effortLevels(for: id, model: store.model(for: id)).isEmpty {
+                    Row {
+                        RowLabel(title: "Effort", detail: "Higher thinks longer. Default suits most rewrites.")
+                    } trailing: { effortPicker }
+                }
             }
             if id == .local {
                 Row(last: true) {
@@ -228,28 +236,53 @@ private struct ProviderCard: View {
         return s.isReady ? s.detail : (s == .notInstalled ? id.tagline : s.detail)
     }
 
+    /// Current models first; older ones and custom IDs are one step away.
     private var modelPicker: some View {
-        HStack(spacing: 6) {
-            let options = store.modelOptions(for: id)
-            if !options.isEmpty {
-                Picker("", selection: Binding(get: {
-                    let m = store.model(for: id)
-                    return options.contains(where: { $0.id == m }) ? m : "__custom"
-                }, set: { v in
-                    if v != "__custom" { store.setModel(v, for: id); customModel = "" }
-                })) {
-                    ForEach(options) { o in Text(o.note.isEmpty ? o.name : "\(o.name) · \(o.note)").tag(o.id) }
-                    if id != .local { Text("Custom…").tag("__custom") }
+        let all = store.modelOptions(for: id)
+        let model = store.model(for: id)
+        let older = all.filter(\.isOlder)
+        let isCustom = editingCustom || !all.contains { $0.id == model }
+        return HStack(spacing: 6) {
+            if isCustom && id != .local {
+                TextField("Model ID", text: $customModel)
+                    .textFieldStyle(.roundedBorder).font(.system(size: 11.5, design: .monospaced)).frame(width: 170)
+                    .onSubmit {
+                        let m = customModel.trimmingCharacters(in: .whitespaces)
+                        if !m.isEmpty { store.setModel(m, for: id); editingCustom = false }
+                    }
+                    .help("Any model ID \(id.name) accepts. Press Return to save.")
+            }
+            Menu(isCustom ? "Custom" : all.first { $0.id == model }?.title ?? model) {
+                ForEach(all.filter { !$0.isOlder }) { item($0, selected: !isCustom && $0.id == model) }
+                if id != .local {
+                    Divider()
+                    if !older.isEmpty {
+                        Menu("More models") {
+                            ForEach(older) { item($0, selected: !isCustom && $0.id == model) }
+                        }
+                    }
+                    Toggle("Custom model ID…", isOn: Binding(get: { isCustom }, set: { _ in editingCustom = true }))
                 }
-                .labelsHidden().frame(width: 170)
             }
-            if id != .local {
-                TextField("Custom model ID", text: $customModel)
-                    .textFieldStyle(.roundedBorder).font(.system(size: 11.5, design: .monospaced)).frame(width: 150)
-                    .onSubmit { if !customModel.trimmingCharacters(in: .whitespaces).isEmpty { store.setModel(customModel.trimmingCharacters(in: .whitespaces), for: id) } }
-                    .help(id == .claude ? "Any model ID Claude Code accepts, e.g. claude-sonnet-5-5" : "Any model ID Codex accepts")
-            }
+            .frame(width: 180)
         }
+    }
+
+    private func item(_ option: ModelOption, selected: Bool) -> some View {
+        ModelMenuItem(option: option, selected: selected) {
+            store.setModel(option.id, for: id)
+            editingCustom = false
+            customModel = ""
+        }
+    }
+
+    private var effortPicker: some View {
+        let model = store.model(for: id)
+        let effort = store.usableEffort(store.effort(for: id), for: id, model: model)
+        return Menu(store.effortTitle(effort, for: id, model: model)) {
+            EffortMenuItems(provider: id, model: model, effort: effort) { store.setEffort($0, for: id) }
+        }
+        .frame(width: 180)
     }
 }
 

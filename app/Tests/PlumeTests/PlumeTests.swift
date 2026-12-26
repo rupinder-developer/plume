@@ -86,27 +86,71 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(args.last, "-")
     }
 
-    func testClaudeModelList() {
-        XCTAssertNil(ClaudeEngine.parseModelList(#"{"type":"system","subtype":"init"}"#))
-        XCTAssertNil(ClaudeEngine.parseModelList(#"{"type":"control_response","response":{"request_id":"other","response":{}}}"#))
-        let line = #"{"type":"control_response","response":{"subtype":"success","request_id":"plume-models","response":{"models":[{"value":"default","displayName":"Default (recommended)"},{"value":"haiku","displayName":"Haiku 5.5"},{"value":"claude-opus-5","displayName":"Opus 5"}]}}}"#
-        let models = ClaudeEngine.parseModelList(line)
-        XCTAssertEqual(models?.map(\.id), ["", "haiku", "claude-opus-5"])
-        XCTAssertEqual(models?.map(\.name), ["Default", "Haiku 5.5", "Opus 5"])
-        XCTAssertEqual(models?[1].note, "fastest")
-        XCTAssertTrue(ClaudeEngine.isAlias("sonnet"))
-        XCTAssertFalse(ClaudeEngine.isAlias("claude-sonnet-5-5"))
+    func testClaudeModelsComeFromClaudeWithDefaults() {
+        var r = ClaudeModelReader()
+        XCTAssertEqual(r.consume(#"{"type":"system","subtype":"init"}"#), .wait)
+        let list = #"{"type":"control_response","response":{"subtype":"success","request_id":"plume-models","response":{"models":[{"value":"default","displayName":"Default (recommended)","description":"Opus 5.6 · For complex work"},{"value":"brandnew","displayName":"Brandnew","description":"Brandnew 1 · Just released","supportedEffortLevels":["low","turbo","ultra"]},{"value":"claude-opus-5","displayName":"Opus 5"}]}}}"#
+        guard case .send(let select) = r.consume(list) else { return XCTFail("should select the first model") }
+        XCTAssertTrue(select.contains(#""model":"default""#))
+        guard case .send(let ask) = r.consume(#"{"type":"control_response","response":{"subtype":"success","request_id":"plume-select"}}"#) else { return XCTFail("should ask for settings") }
+        XCTAssertTrue(ask.contains("get_settings"))
+        guard case .send = r.consume(#"{"type":"control_response","response":{"subtype":"success","request_id":"plume-settings","response":{"applied":{"model":"x","effort":"medium"}}}}"#) else { return XCTFail("should go on to the next model") }
+        XCTAssertEqual(r.models.map(\.id), ["", "brandnew", "claude-opus-5"])
+        XCTAssertEqual(r.models.map(\.title), ["Default · Opus 5.6", "Brandnew 1", "Opus 5"])
+        XCTAssertEqual(r.models.map(\.isOlder), [false, false, true])
+        XCTAssertEqual(r.models[0].defaultEffort, Effort("medium"))
+        XCTAssertEqual(r.models[1].efforts?.map(\.name), ["Low", "Turbo"])
+        XCTAssertNil(r.models[2].efforts)
     }
 
-    func testCodexModelList() {
-        XCTAssertNil(CodexEngine.parseModelList(#"{"id":1,"result":{}}"#))
-        XCTAssertNil(CodexEngine.parseModelList(#"{"method":"remoteControl/status/changed","params":{}}"#))
-        let line = #"{"id":2,"result":{"data":[{"id":"a","model":"model-a","displayName":"Model A","hidden":false,"isDefault":true},{"id":"b","model":"model-b","displayName":"","hidden":false,"isDefault":false},{"id":"c","model":"model-c","hidden":true}],"nextCursor":null}}"#
-        let models = CodexEngine.parseModelList(line)
-        XCTAssertEqual(models?.map(\.id), ["model-a", "model-b"])
-        XCTAssertEqual(models?.map(\.name), ["Model A", "model-b"])
-        XCTAssertEqual(models?.first?.note, "Codex default")
-        XCTAssertEqual(CodexEngine.parseModelList(#"{"id":2,"error":{"message":"unknown method"}}"#), [])
+    func testOldClaudeStillGivesItsList() {
+        var r = ClaudeModelReader()
+        _ = r.consume(#"{"type":"control_response","response":{"subtype":"success","request_id":"plume-models","response":{"models":[{"value":"sonnet","displayName":"Sonnet"}]}}}"#)
+        XCTAssertEqual(r.consume(#"{"type":"control_response","response":{"subtype":"error","request_id":"plume-select","error":"no"}}"#), .done)
+        XCTAssertEqual(r.models.map(\.id), ["sonnet"])
+    }
+
+    func testMenuHintsComeFromTheDescription() {
+        func menu(_ note: String) -> String { ModelOption(id: "x", name: "X", note: note).menuTitle }
+        XCTAssertEqual(menu("Fastest for quick answers"), "X · fastest")
+        XCTAssertEqual(menu("Most efficient for simpler tasks"), "X · efficient")
+        XCTAssertEqual(menu("For complex work and everyday tasks"), "X · strong")
+        XCTAssertEqual(menu("Our most capable and intuitive model."), "X · strongest")
+        XCTAssertEqual(menu("Fast, go-to model for coding and everyday work."), "X · fast")
+        XCTAssertEqual(menu("Legacy fast model for simpler tasks."), "X")
+        XCTAssertEqual(menu("Something new"), "X")
+        XCTAssertEqual(ModelOption(id: "", name: "Default", note: "Opus 5.6").menuTitle, "Default · Opus 5.6")
+    }
+
+    func testEffortArguments() {
+        let high = Effort("high")
+        XCTAssertFalse(ClaudeEngine.arguments(system: "S", model: "haiku").contains("--effort"))
+        let args = ClaudeEngine.arguments(system: "S", model: "haiku", effort: high)
+        XCTAssertEqual(args[args.firstIndex(of: "--effort")! + 1], "high")
+        XCTAssertFalse(CodexEngine.arguments(model: "", outputFile: "/tmp/x").contains { $0.hasPrefix("model_reasoning_effort") })
+        XCTAssertTrue(CodexEngine.arguments(model: "", effort: high, outputFile: "/tmp/x").contains("model_reasoning_effort=\"high\""))
+    }
+
+    private func codexList() throws -> [String: Any] {
+        let json = #"{"data":[{"model":"gpt-6.2-sol","displayName":"GPT-6.2-Sol","description":"Fast.","isDefault":true,"defaultReasoningEffort":"low","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"},{"reasoningEffort":"persistent"}]},{"model":"gpt-6.10-sol","displayName":"GPT-6.10 Sol"},{"model":"gpt-6-luna","displayName":"","defaultReasoningEffort":"medium"},{"model":"c","hidden":true}]}"#
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+    }
+
+    func testCodexModels() throws {
+        let models = CodexEngine.parseModels(try codexList(), config: ["model": NSNull()])
+        XCTAssertEqual(models.map(\.id), ["", "gpt-6.2-sol", "gpt-6.10-sol", "gpt-6-luna"])
+        XCTAssertEqual(models.map(\.title), ["Default · GPT-6.2 Sol", "GPT-6.2 Sol", "GPT-6.10 Sol", "gpt-6-luna"])
+        XCTAssertEqual(models.map(\.isOlder), [false, true, false, false])
+        XCTAssertEqual(models[0].defaultEffort, Effort("low"))
+        XCTAssertEqual(models[1].efforts?.map(\.id), ["low", "high"])
+        XCTAssertEqual(CodexEngine.parseModels([:], config: [:]), [])
+    }
+
+    func testCodexConfigDecidesTheDefault() throws {
+        let models = CodexEngine.parseModels(try codexList(), config: ["model": "my-model", "model_reasoning_effort": "high"])
+        XCTAssertEqual(models[0].title, "Default · my-model")
+        XCTAssertNil(models[0].efforts)
+        XCTAssertEqual(models[3].defaultEffort, Effort("high"))
     }
 
     func testAccountSummary() {
@@ -124,12 +168,55 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(CodexEngine.parseAccount(apiKey), CodexEngine.Account())
         XCTAssertEqual(CodexEngine.parseAccount(#"{"id":2,"error":{"message":"unknown method"}}"#), CodexEngine.Account())
 
-        let claims = #"{"email":"you@example.com","https://api.openai.com/auth":{"chatgpt_plan_type":"pro"}}"#
-        let payload = Data(claims.utf8).base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
-        let file = Data(#"{"OPENAI_API_KEY":null,"tokens":{"id_token":"e30.\#(payload).sig"}}"#.utf8)
-        XCTAssertEqual(CodexEngine.parseAuthFile(file), CodexEngine.Account(email: "you@example.com", plan: "pro"))
-        XCTAssertNil(CodexEngine.parseAuthFile(Data(#"{"OPENAI_API_KEY":"sk-x"}"#.utf8)))
+    }
+}
+
+@MainActor
+final class ProviderStoreTests: XCTestCase {
+    private let store = ProviderStore.shared
+
+    override func setUp() async throws { store.applyDemo() }
+
+    override func tearDown() async throws {
+        for id in ProviderID.allCases {
+            UserDefaults.standard.removeObject(forKey: Prefs.model(id))
+            UserDefaults.standard.removeObject(forKey: Prefs.effort(id))
+        }
+        UserDefaults.standard.removeObject(forKey: Prefs.defaultProvider)
+        UserDefaults.standard.removeObject(forKey: Prefs.fallbackProvider)
+    }
+
+    func testEffortDefaultsAndSticksAcrossModels() {
+        let high = Effort("high")
+        XCTAssertNil(store.effort(for: .claude))
+        XCTAssertEqual(store.effortTitle(nil, for: .claude, model: "haiku"), "Default · Medium")
+        store.setEffort(high, for: .claude)
+        store.setModel("sonnet", for: .claude)
+        XCTAssertEqual(store.model(for: .claude), "sonnet")
+        XCTAssertEqual(store.usableEffort(store.effort(for: .claude), for: .claude, model: "sonnet"), high)
+        store.setEffort(nil, for: .claude)
+        XCTAssertNil(store.usableEffort(store.effort(for: .claude), for: .claude, model: "sonnet"))
+    }
+
+    func testUnsupportedEffortFallsBackToDefault() {
+        XCTAssertNil(store.usableEffort(Effort("minimal"), for: .claude, model: "haiku"))
+        XCTAssertNil(store.usableEffort(Effort("max"), for: .claude, model: "claude-custom"))
+        XCTAssertNil(store.usableEffort(Effort("low"), for: .local, model: "gemma3:4b"))
+        XCTAssertTrue(store.effortLevels(for: .local, model: "gemma3:4b").isEmpty)
+    }
+
+    func testDefaultModelIsNamed() {
+        store.setModel("", for: .claude)
+        XCTAssertEqual(store.modelName("", for: .claude), "Opus")
+        XCTAssertEqual(store.modelOptions(for: .codex).map(\.title), ["Default"])
+        XCTAssertEqual(store.modelName("", for: .apple), "On-device")
+    }
+
+    func testMenusShowWorkingProvidersAndKeepCustomModel() {
+        XCTAssertEqual(store.menuProviders(including: .claude), [.claude, .local, .apple])
+        XCTAssertEqual(store.menuProviders(including: .codex), [.claude, .codex, .local, .apple])
+        store.setModel("claude-custom", for: .claude)
+        XCTAssertEqual(store.menuOptions(for: .claude).map(\.id), ["", "haiku", "sonnet", "opus", "claude-custom"])
     }
 }
 

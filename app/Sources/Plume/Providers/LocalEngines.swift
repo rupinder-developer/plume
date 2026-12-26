@@ -29,7 +29,7 @@ struct LocalEngine: RewriteEngine {
     let baseURL: URL
 
 
-    func run(system: String, prompt: String, model: String) -> AsyncThrowingStream<String, Error> {
+    func run(system: String, prompt: String, model: String, effort: Effort?) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -132,7 +132,7 @@ struct AppleEngine: RewriteEngine {
         return .unavailable("Needs macOS 26 or later.")
     }
 
-    func run(system: String, prompt: String, model: String) -> AsyncThrowingStream<String, Error> {
+    func run(system: String, prompt: String, model: String, effort: Effort?) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             #if canImport(FoundationModels)
             if #available(macOS 26.0, *) {

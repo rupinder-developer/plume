@@ -27,36 +27,31 @@ struct MenuBarView: View {
             MenuItem(title: "Fix grammar only", shortcut: AppShortcuts.grammar.display) { trigger(Style.grammar.id) }
             Divider().padding(.vertical, 4)
 
+            let id = store.defaultProvider
+            let model = store.model(for: id)
             Menu {
-                ForEach(ProviderID.allCases) { id in
-                    let ready = store.status(id).isReady
-                    Section(id.name + (ready ? "" : " · \(store.status(id).label.lowercased())")) {
-                        ForEach(store.menuOptions(for: id)) { option in
-                            Button {
-                                store.defaultProvider = id
-                                store.setModel(option.id, for: id)
-                            } label: {
-                                let on = store.defaultProvider == id && store.model(for: id) == option.id
-                                Text((on ? "✓ " : "") + option.name + (option.note.isEmpty ? "" : "  ·  \(option.note)"))
-                            }
-                            .disabled(!ready)
-                        }
-                    }
+                ModelMenuItems(provider: id, model: model) {
+                    store.defaultProvider = $0
+                    store.setModel($1, for: $0)
                 }
             } label: {
-                HStack {
-                    Text("Model").font(.system(size: 13)).foregroundStyle(Theme.text)
-                    Spacer()
-                    Text("\(store.defaultProvider.shortName) · \(store.modelName(store.model(for: store.defaultProvider), for: store.defaultProvider))")
-                        .font(.system(size: 12)).foregroundStyle(Theme.text3)
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.text3)
-                }
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .contentShape(Rectangle())
+                SubmenuLabel(title: "Model", value: "\(id.shortName) · \(store.modelName(model, for: id))")
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
+
+            if !store.effortLevels(for: id, model: model).isEmpty {
+                let effort = store.usableEffort(store.effort(for: id), for: id, model: model)
+                Menu {
+                    EffortMenuItems(provider: id, model: model, effort: effort) { store.setEffort($0, for: id) }
+                } label: {
+                    SubmenuLabel(title: "Effort", value: store.effortTitle(effort, for: id, model: model))
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+            }
 
             ToggleItem(title: "Pause shortcuts", isOn: $pauseShortcuts)
                 .onChange(of: pauseShortcuts) { _, _ in AppShortcuts.registerAll() }
@@ -75,6 +70,7 @@ struct MenuBarView: View {
         .padding(6)
         .frame(width: 300)
         .background(Color(white: 0.055))
+        .onAppear { store.refreshIfStale() }
     }
 
     private var statusText: String {
@@ -132,6 +128,22 @@ private struct MenuItem: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+    }
+}
+
+private struct SubmenuLabel: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text(title).font(.system(size: 13)).foregroundStyle(Theme.text)
+            Spacer()
+            Text(value).font(.system(size: 12)).foregroundStyle(Theme.text3).lineLimit(1)
+            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.text3)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .contentShape(Rectangle())
     }
 }
 

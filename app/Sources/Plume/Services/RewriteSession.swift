@@ -28,6 +28,8 @@ final class RewriteSession {
     private(set) var styleID: String
     private(set) var provider: ProviderID
     private(set) var model: String
+    /// nil = default.
+    private(set) var effort: Effort?
     var followUp = ""
 
     private var lastAction: Action
@@ -41,6 +43,7 @@ final class RewriteSession {
         let store = ProviderStore.shared
         provider = store.defaultProvider
         model = store.model(for: store.defaultProvider)
+        effort = store.effort(for: store.defaultProvider)
     }
 
     var current: String? { versions.last?.text }
@@ -85,8 +88,15 @@ final class RewriteSession {
 
     /// Switches model for this rewrite only and runs the last request again with it.
     func use(provider: ProviderID, model: String) {
+        if provider != self.provider { effort = ProviderStore.shared.effort(for: provider) }
         self.provider = provider
         self.model = model
+        retry()
+    }
+
+    /// Changes the effort for this rewrite only and runs the last request again with it.
+    func use(effort: Effort?) {
+        self.effort = effort
         retry()
     }
 
@@ -116,16 +126,17 @@ final class RewriteSession {
         task = Task { [weak self] in
             guard let self else { return }
             let store = ProviderStore.shared
-            var attempts: [(ProviderID, String)] = [(provider, model)]
+            var attempts: [(ProviderID, String, Effort?)] = [(provider, model, effort)]
             if let fb = store.fallbackProvider, fb != provider, store.status(fb).isReady {
-                attempts.append((fb, store.model(for: fb)))
+                attempts.append((fb, store.model(for: fb), store.effort(for: fb)))
             }
             var lastError: Error?
             for (index, attempt) in attempts.enumerated() {
                 do {
                     let engine = try store.engine(for: attempt.0)
                     var text = ""
-                    for try await chunk in engine.run(system: system, prompt: prompt, model: attempt.1) {
+                    for try await chunk in engine.run(system: system, prompt: prompt, model: attempt.1,
+                                                      effort: store.usableEffort(attempt.2, for: attempt.0, model: attempt.1)) {
                         if Task.isCancelled { return }
                         text = Prompt.clean(chunk, original: original)
                         self.streamingText = text

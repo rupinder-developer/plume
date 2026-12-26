@@ -35,3 +35,7 @@ enum ProviderLogo {
         return image
     }
 }
+
+extension ProviderID {
+    static let disclaimer = "Plume is independent and not affiliated with these companies. It runs their official tools with your own account, so their terms and usage limits apply to you."
+}

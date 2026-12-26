@@ -71,6 +71,8 @@ private struct ProviderPickStep: View {
                     ProviderChoice(id: id, selected: selected == id) { selected = id }
                 }
             }
+            Text(ProviderID.disclaimer).font(.system(size: 11)).foregroundStyle(Theme.text3)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
             Spacer(minLength: 16)
             HStack {
                 Button(scanning ? "Checking…" : "Check again") {
@@ -327,7 +329,8 @@ struct ProviderSetupView: View {
                 var out = ""
                 let stream = engine.run(system: Prompt.system(voice: ""),
                                         prompt: Prompt.initial(text: "i has went to the meating", style: .grammar),
-                                        model: store.model(for: provider))
+                                        model: store.model(for: provider),
+                                        effort: store.usableEffort(store.effort(for: provider), for: provider, model: store.model(for: provider)))
                 for try await chunk in stream { out = Prompt.clean(chunk) }
                 test = out.isEmpty ? .failed("No answer. Try again.") : .passed(out)
             } catch {

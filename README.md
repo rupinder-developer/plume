@@ -31,8 +31,8 @@ rewrite. Plume does that where you're already typing: select the text, press the
 - **Tones in one click.** Rephrase, Grammar, Professional, Shorter and Friendlier, plus your own styles (⌘1–9).
 - **My voice.** Rules added to every rewrite, e.g. "no emojis, British English, keep ticket IDs as written".
 - **Bring your own AI.** Uses your signed-in Claude Code or Codex CLI (your existing plan, no API key), a
-  local model through Ollama or LM Studio, or Apple's on-device model. You can pick the model, enter a custom
-  model ID, and set a fallback provider.
+  local model through Ollama or LM Studio, or Apple's on-device model. You can pick the model and its
+  effort (or leave both on Default), enter a custom model ID, and set a fallback provider.
 - **Guided setup.** On first launch Plume checks which CLIs are installed and signed in. If one is missing,
   it shows the install and sign-in commands, runs them in Terminal for you, and continues when it's ready.
 - **Stays out of the way.** It lives in the menu bar and never appears in the Dock. You can hide the menu bar
@@ -71,6 +71,13 @@ and drag **Plume** into Applications. It's signed with a Developer ID and notari
   means a selected message can't make them run commands or read files.
 - When Plume copies or pastes for you, it restores your clipboard afterwards.
 
+## Your accounts
+
+Plume runs the official, unmodified tools, and you sign in to each one yourself. It never asks for, reads or stores
+your passwords or tokens. Rewrites count towards your own plan, and each company's terms apply to how you use it:
+[Claude Code](https://code.claude.com/docs/en/legal-and-compliance), [OpenAI](https://openai.com/policies/).
+They can change their rules at any time.
+
 ## Build from source
 
 ```bash
@@ -83,5 +90,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the project layout, debug flags and h
 
 ## License
 
-MIT © 2026 Rupinder Singh. Claude, OpenAI, Ollama and Apple logos are trademarks of their owners and are
-used only to show which service Plume connects to.
+MIT © 2026 Rupinder Singh. Plume is independent and not affiliated with or endorsed by Anthropic, OpenAI, Ollama or Apple.
+Their names and logos are trademarks of their owners and only show which service Plume connects to.

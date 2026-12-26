@@ -19,6 +19,8 @@ enum Prefs {
     static let localKind = "provider.local.kind"
     static let localPort = "provider.local.port"
     static func model(_ id: ProviderID) -> String { "provider.\(id.rawValue).model" }
+    /// Empty = the default effort.
+    static func effort(_ id: ProviderID) -> String { "provider.\(id.rawValue).effort" }
     static func cliPath(_ id: ProviderID) -> String { "provider.\(id.rawValue).path" }
 
     /// "My voice": added to every rewrite.

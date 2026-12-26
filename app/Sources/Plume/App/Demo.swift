@@ -69,7 +69,7 @@ enum Demo {
     }
 }
 
-/// `Plume --rewrite "text" [--style rephrase] [--provider claude|codex|local|apple] [--model haiku]`
+/// `Plume --rewrite "text" [--style rephrase] [--provider claude|codex|local|apple] [--model haiku] [--effort low]`
 /// prints the rewrite and exits. `Plume --status` prints what each provider looks like on this Mac.
 /// Handy for bug reports and for testing providers without the UI.
 enum CLI {
@@ -101,12 +101,18 @@ enum CLI {
                 for id in ProviderID.allCases {
                     let v = store.versions[id].map { " v\($0)" } ?? ""
                     print("\(id.rawValue): \(store.status(id).label)\(v) - \(store.status(id).detail)")
+                    guard store.status(id).isReady else { continue }
+                    for m in store.modelOptions(for: id) {
+                        let efforts = store.effortLevels(for: id, model: m.id).map(\.id).joined(separator: ", ")
+                        print("  \(m.id == store.model(for: id) ? "*" : "-") \(m.name)\(m.note.isEmpty ? "" : " · \(m.note)")\(m.isOlder ? " (older)" : "")\(m.defaultEffort.map { " default \($0.id)" } ?? "")\(efforts.isEmpty ? "" : " [\(efforts)]")")
+                    }
                 }
                 exit(0)
             }
             let text = value("--rewrite") ?? ""
             let provider = value("--provider").flatMap(ProviderID.init(rawValue:)) ?? store.defaultProvider
             let model = value("--model") ?? store.model(for: provider)
+            let effort = store.usableEffort(value("--effort").map(Effort.init) ?? store.effort(for: provider), for: provider, model: model)
             let style = StyleStore.shared.style(value("--style") ?? "rephrase")
             let start = Date()
             do {
@@ -114,13 +120,13 @@ enum CLI {
                 var out = ""
                 var first: TimeInterval?
                 for try await chunk in engine.run(system: Prompt.system(voice: StyleStore.shared.voice),
-                                                  prompt: Prompt.initial(text: text, style: style), model: model) {
+                                                  prompt: Prompt.initial(text: text, style: style), model: model, effort: effort) {
                     if first == nil { first = Date().timeIntervalSince(start) }
                     out = Prompt.clean(chunk, original: text)
                 }
                 print(out)
-                FileHandle.standardError.write(Data(String(format: "[%@ %@] first text %.1fs, done %.1fs\n",
-                                                           provider.rawValue, model, first ?? 0, Date().timeIntervalSince(start)).utf8))
+                FileHandle.standardError.write(Data(String(format: "[%@ %@ effort=%@] first text %.1fs, done %.1fs\n",
+                                                           provider.rawValue, model, effort?.id ?? "default", first ?? 0, Date().timeIntervalSince(start)).utf8))
                 exit(0)
             } catch {
                 FileHandle.standardError.write(Data("Error: \(error.localizedDescription)\n".utf8))

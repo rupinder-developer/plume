@@ -4,45 +4,39 @@ import Foundation
 struct ClaudeEngine: RewriteEngine {
     let path: String
 
-    static let models = [
-        ModelOption(id: "haiku", name: "Haiku", note: "fastest"),
-        ModelOption(id: "sonnet", name: "Sonnet", note: "balanced"),
-        ModelOption(id: "opus", name: "Opus", note: "best"),
-    ]
-
-    /// Asks Claude Code which models this account can use: the list its `/model` picker shows.
-    /// Uses the same `initialize` request as the Agent SDK; no prompt is sent, so it costs nothing.
+    /// Asks Claude Code which models this account can use (the list its `/model` picker shows) and the default
+    /// effort of each. Uses the same control requests as the Agent SDK; no prompt is sent, so it costs nothing.
     /// Returns an empty list if Claude Code is too old or doesn't answer in time. Blocking.
     static func availableModels(path: String) -> [ModelOption] {
         let args = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                     "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]
-        let request = #"{"type":"control_request","request_id":"plume-models","request":{"subtype":"initialize"}}"# + "\n"
-        return Shell.ask(path, args, send: request, answer: parseModelList) ?? []
+        var reader = ClaudeModelReader()
+        // An older version may list its models but not answer the follow-ups; the list is still good.
+        Shell.converse(path, args, send: ClaudeModelReader.firstRequest) { reader.consume($0) }
+        return reader.models
     }
 
-    /// Reads the reply to the `initialize` request. nil for any other line.
-    static func parseModelList(_ line: String) -> [ModelOption]? {
-        guard let data = line.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              obj["type"] as? String == "control_response",
-              let response = obj["response"] as? [String: Any],
-              response["request_id"] as? String == "plume-models"
-        else { return nil }
-        guard let list = (response["response"] as? [String: Any])?["models"] as? [[String: Any]] else { return [] }
-        let notes = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0.note) })
+    /// Reads the model list out of the `initialize` reply's payload.
+    static func parseModels(_ payload: [String: Any]) -> [ModelOption] {
+        guard let list = payload["models"] as? [[String: Any]] else { return [] }
         return list.compactMap { m in
             guard let value = m["value"] as? String, !value.isEmpty else { return nil }
-            let name = (m["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? value
-            // "default" is whatever the user picked in Claude Code; Plume expresses that by passing no --model.
-            if value == "default" { return ModelOption(id: "", name: "Default", note: "from your Claude Code settings") }
-            return ModelOption(id: value, name: name, note: notes[value] ?? "")
+            var name = (m["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? value
+            // Descriptions read "Opus 5.6 · For complex work": the full name, then what it's for.
+            let description = (m["description"] as? String ?? "").components(separatedBy: " · ")
+            let fullName = description.count > 1 ? description[0] : ""
+            let efforts = (m["supportedEffortLevels"] as? [String]).map(Effort.levels)
+            if value == "default" { return ModelOption(id: "", name: "Default", note: fullName, efforts: efforts) }
+            if fullName.hasPrefix(name + " ") { name = fullName }
+            return ModelOption(id: value, name: name, note: description.dropFirst().joined(separator: " · "),
+                               isOlder: !isAlias(value), efforts: efforts)
         }
     }
 
     /// Short names like "sonnet" that always point at the newest version, as opposed to pinned IDs.
     static func isAlias(_ id: String) -> Bool { !id.hasPrefix("claude-") }
 
-    static func arguments(system: String, model: String) -> [String] {
+    static func arguments(system: String, model: String, effort: Effort? = nil) -> [String] {
         var args = ["-p",
                     "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--tools", "",
@@ -52,11 +46,12 @@ struct ClaudeEngine: RewriteEngine {
                     "--disable-slash-commands",
                     "--system-prompt", system]
         if !model.isEmpty { args += ["--model", model] }
+        if let effort { args += ["--effort", effort.id] }
         return args
     }
 
-    func run(system: String, prompt: String, model: String) -> AsyncThrowingStream<String, Error> {
-        let lines = Shell.lines(path, Self.arguments(system: system, model: model), stdin: prompt)
+    func run(system: String, prompt: String, model: String, effort: Effort?) -> AsyncThrowingStream<String, Error> {
+        let lines = Shell.lines(path, Self.arguments(system: system, model: model, effort: effort), stdin: prompt)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 var parser = ClaudeStreamParser()
@@ -82,6 +77,47 @@ struct ClaudeEngine: RewriteEngine {
             return "Claude Code isn't signed in. Run `claude auth login` in Terminal, or open Settings → Providers."
         }
         return fallback
+    }
+}
+
+/// Asks Claude Code for its models, then selects each one in turn to read its default effort.
+/// One question at a time: Claude Code may answer several out of order.
+struct ClaudeModelReader {
+    static let firstRequest = request("models", ["subtype": "initialize"])
+    private(set) var models: [ModelOption] = []
+    private var index = 0
+
+    /// Takes one output line and returns what to do next.
+    mutating func consume(_ line: String) -> Shell.Reply {
+        guard let data = line.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              obj["type"] as? String == "control_response",
+              let response = obj["response"] as? [String: Any],
+              let id = response["request_id"] as? String
+        else { return .wait }
+        let payload = response["response"] as? [String: Any] ?? [:]
+        switch id {
+        case "plume-models":
+            models = ClaudeEngine.parseModels(payload)
+        case "plume-select":
+            guard response["subtype"] as? String == "success" else { index += 1; break }
+            return .send(Self.request("settings", ["subtype": "get_settings"]))
+        case "plume-settings":
+            guard let applied = payload["applied"] as? [String: Any] else { return .done }
+            models[index].defaultEffort = (applied["effort"] as? String).map(Effort.init)
+            index += 1
+        default:
+            return .wait
+        }
+        guard index < models.count else { return .done }
+        let model = models[index].id
+        return .send(Self.request("select", ["subtype": "set_model", "model": model.isEmpty ? "default" : model]))
+    }
+
+    private static func request(_ id: String, _ body: [String: String]) -> String {
+        let object: [String: Any] = ["type": "control_request", "request_id": "plume-" + id, "request": body]
+        let data = (try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys)) ?? Data()
+        return String(decoding: data, as: UTF8.self) + "\n"
     }
 }
 
@@ -125,41 +161,66 @@ struct ClaudeStreamParser {
 struct CodexEngine: RewriteEngine {
     let path: String
 
-    static let models = [
-        ModelOption(id: "", name: "Default", note: "from your Codex config"),
-    ]
-
-    /// Asks Codex which models this account can use, through `codex app-server`'s `model/list`.
+    /// Asks Codex which models this account can use and what its config picks by default (`codex app-server`).
     /// Returns an empty list if Codex is too old or doesn't answer in time. Blocking.
     static func availableModels(path: String) -> [ModelOption] {
         let requests = [
             #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"plume","version":"1.0"}}}"#,
             #"{"method":"initialized"}"#,
             #"{"id":2,"method":"model/list","params":{}}"#,
+            #"{"id":3,"method":"config/read","params":{"includeLayers":false}}"#,
         ].joined(separator: "\n") + "\n"
-        return Shell.ask(path, ["app-server"], send: requests, answer: parseModelList) ?? []
+        var list: [String: Any]?
+        var config: [String: Any]?
+        Shell.converse(path, ["app-server"], send: requests) { line in
+            guard let data = line.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let id = obj["id"] as? Int
+            else { return .wait }
+            let result = obj["result"] as? [String: Any] ?? [:]
+            if id == 2 { list = result }
+            if id == 3 { config = result["config"] as? [String: Any] ?? [:] }
+            return list != nil && config != nil ? .done : .wait
+        }
+        return parseModels(list ?? [:], config: config ?? [:])
     }
 
-    /// Reads the `model/list` reply (request id 2). nil for any other line.
-    static func parseModelList(_ line: String) -> [ModelOption]? {
-        guard let data = line.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              (obj["id"] as? Int) == 2
-        else { return nil }
-        guard let result = obj["result"] as? [String: Any],
-              let list = result["data"] as? [[String: Any]]
-        else { return [] }
-        return list.compactMap { m in
+    /// Turns the `model/list` and `config/read` results into options, starting with the default.
+    static func parseModels(_ result: [String: Any], config: [String: Any]) -> [ModelOption] {
+        guard let list = result["data"] as? [[String: Any]] else { return [] }
+        var preferred: String?
+        let options = list.compactMap { m -> ModelOption? in
             guard m["hidden"] as? Bool != true,
-                  let id = (m["model"] as? String) ?? (m["id"] as? String), !id.isEmpty
+                  let id = nonEmpty(m["model"]) ?? nonEmpty(m["id"])
             else { return nil }
-            let name = (m["displayName"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id
-            return ModelOption(id: id, name: name, note: m["isDefault"] as? Bool == true ? "Codex default" : "")
+            if m["isDefault"] as? Bool == true { preferred = id }
+            let efforts = (m["supportedReasoningEfforts"] as? [[String: Any]])
+                .map { Effort.levels($0.compactMap { $0["reasoningEffort"] as? String }) }
+            return ModelOption(id: id, name: displayName(nonEmpty(m["displayName"]) ?? id),
+                               note: nonEmpty(m["description"]) ?? "", efforts: efforts,
+                               defaultEffort: nonEmpty(m["defaultReasoningEffort"]).map(Effort.init))
+        }
+        guard !options.isEmpty else { return [] }
+        // The user's config.toml wins over what Codex recommends, for the model and for every model's effort.
+        let current = nonEmpty(config["model"]) ?? preferred
+        let match = options.first { $0.id == current }
+        let base = ModelOption(id: "", name: "Default", note: match?.name ?? current ?? "",
+                               efforts: match?.efforts, defaultEffort: match?.defaultEffort)
+        let configured = nonEmpty(config["model_reasoning_effort"]).map(Effort.init)
+        return ModelOption.markOlder([base] + options).map { o in
+            var o = o
+            if let configured { o.defaultEffort = configured }
+            return o
         }
     }
 
-    /// The signed-in account's email and plan. Asks `codex app-server` (`account/read`) first, then falls
-    /// back to the sign-in file Codex keeps. Both nil when signed in with an API key. Blocking.
+    /// Codex writes "GPT-6.2-Sol" and "GPT-6.1 Terra"; use the second form for all.
+    private static func displayName(_ name: String) -> String {
+        name.replacing(#/^(GPT-\d+(?:\.\d+)*)-/#) { "\($0.1) " }
+    }
+
+    /// The signed-in account's email and plan, as Codex reports them (`account/read`). Both nil when signed in with
+    /// an API key. Plume never opens Codex's sign-in file: it holds access tokens. Blocking.
     static func account(path: String) -> (email: String?, plan: String?) {
         let requests = [
             #"{"id":1,"method":"initialize","params":{"clientInfo":{"name":"plume","version":"1.0"}}}"#,
@@ -167,12 +228,7 @@ struct CodexEngine: RewriteEngine {
             #"{"id":2,"method":"account/read","params":{"refreshToken":false}}"#,
         ].joined(separator: "\n") + "\n"
         let asked = Shell.ask(path, ["app-server"], send: requests, timeout: 10, answer: parseAccount)
-        if let asked, asked.email != nil { return (asked.email, asked.plan) }
-        let home = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? Shell.expand("~/.codex")
-        if let data = FileManager.default.contents(atPath: home + "/auth.json"), let saved = parseAuthFile(data) {
-            return (saved.email, asked?.plan ?? saved.plan)
-        }
-        return (nil, asked?.plan)
+        return (asked?.email, asked?.plan)
     }
 
     struct Account: Equatable {
@@ -190,42 +246,23 @@ struct CodexEngine: RewriteEngine {
         return Account(email: nonEmpty(account?["email"]), plan: nonEmpty(account?["planType"]))
     }
 
-    /// Reads the email and plan out of Codex's `auth.json` (they are claims of the ChatGPT ID token).
-    static func parseAuthFile(_ data: Data) -> Account? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let token = (obj["tokens"] as? [String: Any])?["id_token"] as? String
-        else { return nil }
-        let parts = token.split(separator: ".")
-        guard parts.count >= 2 else { return nil }
-        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
-        guard let decoded = Data(base64Encoded: payload),
-              let claims = try? JSONSerialization.jsonObject(with: decoded) as? [String: Any]
-        else { return nil }
-        let auth = claims["https://api.openai.com/auth"] as? [String: Any]
-        let profile = claims["https://api.openai.com/profile"] as? [String: Any]
-        let account = Account(email: nonEmpty(claims["email"]) ?? nonEmpty(profile?["email"]),
-                              plan: nonEmpty(auth?["chatgpt_plan_type"]))
-        return account.email == nil && account.plan == nil ? nil : account
-    }
-
     private static func nonEmpty(_ value: Any?) -> String? {
         (value as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    static func arguments(model: String, outputFile: String) -> [String] {
+    static func arguments(model: String, effort: Effort? = nil, outputFile: String) -> [String] {
         var args = ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
-                    "--json", "--output-last-message", outputFile,
-                    "-c", "model_reasoning_effort=\"low\""]
+                    "--json", "--output-last-message", outputFile]
+        if let effort { args += ["-c", "model_reasoning_effort=\"\(effort.id)\""] }
         if !model.isEmpty { args += ["--model", model] }
         args.append("-")
         return args
     }
 
-    func run(system: String, prompt: String, model: String) -> AsyncThrowingStream<String, Error> {
+    func run(system: String, prompt: String, model: String, effort: Effort?) -> AsyncThrowingStream<String, Error> {
         let outFile = Env.workDirectory.appendingPathComponent("codex-\(UUID().uuidString).txt")
         let full = system + "\n\nDon't run any commands or read any files: just reply with the text.\n\n" + prompt
-        let lines = Shell.lines(path, Self.arguments(model: model, outputFile: outFile.path), stdin: full)
+        let lines = Shell.lines(path, Self.arguments(model: model, effort: effort, outputFile: outFile.path), stdin: full)
         return AsyncThrowingStream { continuation in
             let task = Task {
                 defer { try? FileManager.default.removeItem(at: outFile) }

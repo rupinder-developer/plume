@@ -174,6 +174,26 @@ enum Shell {
         timeout: TimeInterval = 20,
         answer: (String) -> T?
     ) -> T? {
+        var found: T?
+        converse(executable, arguments, send: send, timeout: timeout) { line in
+            found = answer(line)
+            return found == nil ? .wait : .done
+        }
+        return found
+    }
+
+    /// What to do after reading a line in `converse`.
+    enum Reply: Equatable { case wait, send(String), done }
+
+    /// Like `ask`, for tools that need several questions: `reply` can send more input after each line.
+    /// Returns when `reply` says done, or when the tool exits or times out.
+    static func converse(
+        _ executable: String,
+        _ arguments: [String],
+        send: String,
+        timeout: TimeInterval = 20,
+        reply: (String) -> Reply
+    ) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
@@ -183,7 +203,7 @@ enum Shell {
         process.standardInput = inPipe
         process.standardOutput = outPipe
         process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
+        do { try process.run() } catch { return }
         // Some tools exit as soon as their input closes, before answering, so it stays open until the end.
         try? inPipe.fileHandleForWriting.write(contentsOf: Data(send.utf8))
 
@@ -199,12 +219,16 @@ enum Shell {
         var buffer = Data()
         while true {
             let chunk = reader.availableData
-            if chunk.isEmpty { return nil }
+            if chunk.isEmpty { return }
             buffer.append(chunk)
             while let newline = buffer.firstIndex(of: 0x0A) {
                 let line = String(decoding: buffer[buffer.startIndex..<newline], as: UTF8.self)
                 buffer.removeSubrange(buffer.startIndex...newline)
-                if let value = answer(line) { return value }
+                switch reply(line) {
+                case .wait: break
+                case .send(let more): try? inPipe.fileHandleForWriting.write(contentsOf: Data(more.utf8))
+                case .done: return
+                }
             }
         }
     }

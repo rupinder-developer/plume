@@ -60,6 +60,7 @@ struct PanelView: View {
                 .foregroundStyle(Theme.text2)
             Spacer()
             modelMenu
+            effortMenu
             Button { controller.close() } label: {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.text3)
                     .frame(width: 18, height: 18)
@@ -74,34 +75,42 @@ struct PanelView: View {
 
     private var modelMenu: some View {
         Menu {
-            ForEach(ProviderID.allCases) { id in
-                let ready = providers.status(id).isReady
-                Section(id.name + (ready ? "" : " · \(providers.status(id).label.lowercased())")) {
-                    ForEach(providers.menuOptions(for: id, including: session.provider == id ? session.model : nil)) { option in
-                        Button {
-                            session.use(provider: id, model: option.id)
-                        } label: {
-                            let selected = session.provider == id && session.model == option.id
-                            Text((selected ? "✓ " : "") + option.name + (option.note.isEmpty ? "" : "  ·  \(option.note)"))
-                        }
-                        .disabled(!ready)
-                    }
-                }
-            }
+            ModelMenuItems(provider: session.provider, model: session.model) { session.use(provider: $0, model: $1) }
         } label: {
-            (Text("\(session.provider.shortName) · \(providers.modelName(session.model, for: session.provider))  ")
-                + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .bold)).foregroundColor(Theme.text3))
-            .font(.system(size: 11.5))
-            .foregroundStyle(Theme.text)
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.raised))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line2))
+            chip("\(session.provider.shortName) · \(providers.modelName(session.model, for: session.provider))")
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Use another model for this rewrite")
+    }
+
+    @ViewBuilder
+    private var effortMenu: some View {
+        if !providers.effortLevels(for: session.provider, model: session.model).isEmpty {
+            let effort = providers.usableEffort(session.effort, for: session.provider, model: session.model)
+            Menu {
+                EffortMenuItems(provider: session.provider, model: session.model, effort: effort) { session.use(effort: $0) }
+            } label: {
+                chip("Effort · " + ((effort ?? providers.defaultEffort(for: session.provider, model: session.model))?.name ?? "Default"))
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Use another effort for this rewrite. Higher thinks longer before answering.")
+        }
+    }
+
+    private func chip(_ title: String) -> some View {
+        (Text(title + "  ")
+            + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .bold)).foregroundColor(Theme.text3))
+            .font(.system(size: 11.5))
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.raised))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line2))
     }
 
     // MARK: Result
